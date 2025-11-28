@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="tr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DersKamp • Gerçek Sistem</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #0a0a0a; color: #e5e7eb; }
+    .glass { background: rgba(30,30,46,0.8); backdrop-filter: blur(16px); border: 1px solid rgba(75,85,99,0.4); }
+    .gradient-primary { background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); }
+    .text-gradient { background: linear-gradient(90deg, #60a5fa, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hover-lift { transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .hover-lift:hover { transform: translateY(-12px); box-shadow: 0 32px 64px rgba(0,0,0,0.6); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+<div x-data="kamp()" x-init="init(); setInterval(guncelle, 1000)" class="relative">
+
+  <!-- GİRİŞ EKRANI -->
+  <template x-if="!ready">
+    <div class="min-h-screen flex items-center justify-center gradient-primary">
+      <div class="text-center text-white max-w-4xl">
+        <h1 class="text-9xl font-black mb-8 tracking-tighter">DersKamp</h1>
+        <p class="text-4xl mb-20 opacity-90">Ders yük değil, sistemliysen güçtür.</p>
+        
+        <!-- Cihaz Seçimi -->
+        <template x-if="!settings.device">
+          <div class="grid md:grid-cols-2 gap-16">
+            <button @click="settings.device='mobile'; save()" class="glass rounded-3xl p-20 hover-lift">
+              <i class="fas fa-mobile-alt text-10xl mb-8"></i>
+              <p class="text-6xl font-black">Telefon</p>
+            </button>
+            <button @click="settings.device='desktop'; save()" class="glass rounded-3xl p-20 hover-lift">
+              <i class="fas fa-laptop text-10xl mb-8"></i>
+              <p class="text-6xl font-black">Bilgisayar</p>
+            </button>
+          </div>
+        </template>
+
+        <!-- İsim Girişi -->
+        <template x-if="settings.device && !user.name">
+          <div class="max-w-lg mx-auto mt-20">
+            <input x-model="tempName" placeholder="Adın nedir?" class="w-full px-10 py-8 rounded-3 Bearing-3xl bg-white/10 border border-white/30 text-white text-3xl text-center placeholder-white/60 focus:outline-none focus:ring-4 focus:ring-white/50">
+            <button @click="giris()" class="mt-10 w-full bg-white text-black font-black text-4xl py-8 rounded-3xl hover:bg-gray-200 transition">GİRİŞ</button>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
+
+  <!-- ANA UYGULAMA -->
+  <template x-if="ready">
+    <div class="flex flex-col lg:flex-row min-h-screen">
+
+      <!-- SOL MENÜ (Desktop) -->
+      <aside class="hidden lg:block w-96 glass border-r border-gray-800">
+        <div class="p-12">
+          <h1 class="text-7xl font-black text-gradient">DersKamp</h1>
+          <p class="text-3xl mt-6">Bugün <span class="font-black text-gradient" x-text="tarihBugun()"></span></p>
+          <p class="text-2xl mt-2 opacity-80" x-text="saatSuAn()"></p>
+
+          <nav class="mt-16 space-y-6">
+            <button @click="page='dashboard'" :class="page==='dashboard' ? 'bg-white/20' : ''" class="w-full text-left py-6 px-8 rounded-3xl hover:bg-white/10 transition flex items-center gap-6 text-2xl font-medium">
+              <i class="fas fa-home text-3xl"></i> Dashboard
+            </button>
+            <button @click="page='dersler'" :class="page==='dersler' ? 'bg-white/20' : ''" class="w-full text-left py-6 px-8 rounded-3xl hover:bg-white/10 transition flex items-center gap-6 text-2xl font-medium">
+              <i class="fas fa-book text-3xl"></i> Dersler
+            </button>
+            <button @click="page='gorev'" :class="page==='gorev' ? 'bg-white/20' : ''" class="w-full text-left py-6 px-8 rounded-3xl hover:bg-white/10 transition flex items-center gap-6 text-2xl font-medium">
+              <i class="fas fa-list-check text-3xl"></i> Görevler <span class="ml-auto bg-red-600 px-4 py-1 rounded-full text-lg" x-text="gorevler.filter(g=>!g.tamam).length"></span>
+            </button>
+          </nav>
+        </div>
+      </aside>
+
+      <!-- MOBİL ALT BAR -->
+      <div class="lg:hidden fixed bottom-0 left-0 right-0 glass border-t-4 border-gradient-primary z-50">
+        <div class="grid grid-cols-3 py-6">
+          <button @click="page='dashboard'" class="text-center"><i class="fas fa-home text-4xl"></i></button>
+          <button @click="page='dersler'" class="text-center"><i class="fas fa-book text-4xl"></i></button>
+          <button @click="page='gorev'" class="text-center relative"><i class="fas fa-list-check text-4xl"></i><span class="absolute -top-2 -right-2 bg-red-600 text-xs px-2 py-1 rounded-full" x-text="gorevler.filter(g=>!g.tamam).length"></span></button>
+        </div>
+      </div>
+
+      <!-- İÇERİK -->
+      <main class="flex-1 p-10 lg:p-20 pb-32 lg:pb-20">
+        <div class="max-w-7xl mx-auto">
+
+          <!-- DASHBOARD -->
+          <template x-if="page==='dashboard'">
+            <h2 class="text-7xl font-black mb-16">Sistem <span class="text-gradient" x-text="user.name.split(' ')[0]"></span></h2>
+
+            <div class="grid md:grid-cols-3 gap-12 mb-20">
+              <div class="glass rounded-3xl p-12 text-center hover-lift">
+                <p class="text-9xl font-black text-gradient" x-text="genelOrtalama().toFixed(1) || '0'"></p>
+                <p class="text-3xl mt-6 opacity-80">Genel Ortalama</p>
+              </div>
+              <div class="glass rounded-3xl p-12 text-center hover-lift">
+                <p class="text-9xl font-black text-green-400" x-text="streak"></p>
+                <p class="text-3xl mt-6 opacity-80">Gün Streak</p>
+              </div>
+              <div class="glass rounded-3xl p-12 text-center hover-lift">
+                <p class="text-9xl font-black text-yellow-400" x-text="gorevler.filter(g=>!g.tamam).length"></p>
+                <p class="text-3xl mt-6 opacity-80">Bugün Görev</p>
+              </div>
+            </div>
+          </template>
+
+          <!-- DERSLER SAYFASI -->
+          <template x-if="page==='dersler'">
+            <div class="flex justify-between items-center mb-16">
+              <h2 class="text-7xl font-black">Dersler</h2>
+              <button @click="dersModal=true" class="bg-gradient-primary text-white px-12 py-8 rounded-3xl text-4xl font-black hover:scale-110 transition">+</button>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-12">
+              <template x-for="d in dersler" :key="d.id">
+                <div class="glass rounded-3xl p-12 text-center hover-lift cursor-pointer" @click="seciliDers=d; notModal=true">
+                  <p class="text-5xl font-black mb-6" x-text="d.ad"></p>
+                  <p class="text-9xl font-black text-gradient" x-text="ortalamaHesapla(d) || '0'"></p>
+                  <p class="text-xl mt-4 opacity-70" x-text="d.notlar.length + ' not'"></p>
+                </div>
+              </template>
+            </div>
+          </template>
+
+          <!-- GÖREVLER SAYFASI -->
+          <template x-if="page==='gorev'">
+            <div class="flex justify-between items-center mb-16">
+              <h2 class="text-7xl font-black">Bugünün Görevleri</h2>
+              <button @click="gorevModal=true" class="bg-gradient-primary text-white px-12 py-8 rounded-3xl text-4xl font-black hover:scale-110 transition">+</button>
+            </div>
+            <div class="space-y-8">
+              <template x-for="(g,i) in gorevler">
+                <div class="glass rounded-3xl p-10 flex items-center justify-between hover-lift">
+                  <label class="flex items-center gap-8 cursor-pointer text-3xl">
+                    <input type="checkbox" x-model="g.tamam" @change="save()" class="w-10 h-10 text-primary rounded">
+                    <span :class="g.tamam ? 'line-through opacity-50' : ''" x-text="g.metin"></span>
+                  </label>
+                  <button @click="gorevler.splice(i,1); save()" class="text-red-500 text-4xl"><i class="fas fa-trash"></i></button>
+                </div>
+              </template>
+            </div>
+          </template>
+
+        </div>
+      </main>
+    </div>
+  </template>
+
+  <!-- YENİ DERS EKLE MODAL -->
+  <template x-if="dersModal">
+    <div class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-10">
+      <div class="glass rounded-3xl p-16 max-w-xl w-full">
+        <input x-model="yeniDersAd" placeholder="Ders adı gir (Matematik, Türkçe...)" class="w-full px-10 py-8 rounded-3xl bg-white/10 border border-white/30 text-4xl text-center placeholder-white/60 focus:outline-none">
+        <div class="flex gap-10 mt-12">
+          <button @click="dersModal=false" class="flex-1 py-8 rounded-3xl border border-gray-600 text-3xl">İptal</button>
+          <button @click="dersEkle(); dersModal=false" class="flex-1 py-8 rounded-3xl gradient-primary text-white font-black text-3xl">DERS EKLE</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- NOT EKLE MODAL -->
+  <template x-if="notModal">
+    <div class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-10">
+      <div class="glass rounded-3xl p-16 max-w-xl w-full">
+        <h3 class="text-5xl font-black text-center mb-12" x-text="seciliDers.ad + ' - Not Gir'"></h3>
+        <input type="number" x-model="yeniNot" placeholder="0-100 arası not" min="0" max="100" class="w-full px-10 py-8 rounded-3xl bg-white/10 border border-white/30 text-6xl text-center placeholder-white/60 focus:outline-none">
+        <div class="flex gap-10 mt-12">
+          <button @click="notModal=false" class="flex-1 py-8 rounded-3xl border border-gray-600 text-3xl">İptal</button>
+          <button @click="notEkle(); notModal=false" class="flex-1 py-8 rounded-3xl gradient-primary text-white font-black text-3xl">NOTU KAYDET</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- GÖREV EKLE MODAL -->
+  <template x-if="gorevModal">
+    <div class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-10">
+      <div class="glass rounded-3xl p-16 max-w-2xl w-full">
+        <input x-model="yeniGorev" placeholder="Bugün ne yapacaksın?" class="w-full px-10 py-8 rounded-3xl bg-white/10 border border-white/30 text-4xl text-center placeholder-white/60 focus:outline-none">
+        <div class="flex gap-10 mt-12">
+          <button @click="gorevModal=false" class="flex-1 py-8 rounded-3xl border border-gray-600 text-3xl">İptal</button>
+          <button @click="gorevEkle(); gorevModal=false" class="flex-1 py-8 rounded-3xl gradient-primary text-white font-black text-3xl">GÖREV EKLE</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+</div>
+
+<script>
+function kamp() {
+  return {
+    ready: false,
+    settings: { device: '', lang: 'tr' },
+    user: { name: '' },
+    tempName: '',
+    page: 'dashboard',
+    streak: 0,
+    gorevler: [],
+    dersler: [],  // <-- GERÇEK DERSLER BURADA
+    yeniDersAd: '',
+    yeniNot: '',
+    yeniGorev: '',
+    seciliDers: null,
+    dersModal: false,
+    notModal: false,
+    gorevModal: false,
+    simdi: new Date(),
+
+    guncelle() { this.simdi = new Date() },
+    tarihBugun() { return this.simdi.toLocaleDateString('tr-TR', {weekday:'long', day:'numeric', month:'long'}) },
+    saatSuAn() { return this.simdi.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}) },
+
+    // ORTALAMA HESAPLAMA
+    ortalamaHesapla(ders) {
+      if (!ders.notlar || ders.notlar.length === 0) return '0';
+      const toplam = ders.notlar.reduce((a, b) => a + b, 0);
+      return (toplam / ders.notlar.length).toFixed(1);
+    },
+
+    genelOrtalama() {
+      if (this.dersler.length === 0) return 0;
+      let toplamNot = 0;
+      let dersSayisi = 0;
+      this.dersler.forEach(d => {
+        if (d.notlar && d.notlar.length > 0) {
+          toplamNot += d.notlar.reduce((a,b)=>a+b,0) / d.notlar.length;
+          dersSayisi++;
+        }
+      });
+      return dersSayisi > 0 ? (toplamNot / dersSayisi) : 0;
+    },
+
+    init() {
+      const saved = localStorage.getItem('derskamp_final_v9');
+      if (saved) {
+        Object.assign(this, JSON.parse(saved));
+      } else {
+        // İlk kullanımda örnek dersler
+        this.dersler = [
+          { id: 1, ad: "Matematik", notlar: [90, 85, 95] },
+          { id: 2, ad: "Türkçe", notlar: [] },
+          { id: 3, ad: "Fen Bilimleri", notlar: [88, 92] }
+        ];
+      }
+      this.ready = !!this.user.name;
+      this.streakGuncelle();
+    },
+
+    streakGuncelle() {
+      const sonGiris = localStorage.getItem('sonGiris');
+      const bugun = new Date().toDateString();
+      if (sonGiris !== bugun) {
+        this.streak = sonGiris ? this.streak + 1 : 1;
+        localStorage.setItem('sonGiris', bugun);
+      }
+    },
+
+    giris() { 
+      if(this.tempName.trim()){ 
+        this.user.name = this.tempName.trim(); 
+        this.ready = true; 
+        this.streakGuncelle(); 
+        this.save(); 
+      } 
+    },
+
+    dersEkle() {
+      if(this.yeniDersAd.trim()) {
+        this.dersler.push({
+          id: Date.now(),
+          ad: this.yeniDersAd.trim(),
+          notlar: []
+        });
+        this.yeniDersAd = '';
+        this.save();
+      }
+    },
+
+    notEkle() {
+      if(this.yeniNot >= 0 && this.yeniNot <= 100 && this.seciliDers) {
+        this.seciliDers.notlar.push(Number(this.yeniNot));
+        this.yeniNot = '';
+        this.save();
+      }
+    },
+
+    gorevEkle() {
+      if(this.yeniGorev.trim()) {
+        this.gorevler.push({ metin: this.yeniGorev.trim(), tamam: false });
+        this.yeniGorev = '';
+        this.save();
+      }
+    },
+
+    save() {
+      localStorage.setItem('derskamp_final_v9', JSON.stringify(this));
+    }
+  }
+}
+</script>
+</body>
+</html>
